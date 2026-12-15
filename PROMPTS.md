@@ -121,7 +121,7 @@ Report back:
 
 主人后续补充（经 Chief of Staff 转述）：sgaa 原型的 DESIGN.md 不具约束力，设计上可以完全自主决定，例如可以用胶囊眉题、可以换主色；已批准的方向（A 等高线、四处毛玻璃、韶关内容、修复审查问题、完整验证）不变。
 
-调研报告见 `research/design-references.md`（第六节方向 A、第七节玻璃拟态、第八节缺失的内容结构）。
+调研笔记留在线下，不在本仓库（第六节方向 A、第七节玻璃拟态、第八节缺失的内容结构）。
 
 #### 执行简报（v2 build brief，精简版）
 
@@ -183,3 +183,7 @@ Report back:
 - 横向滚动：320/360/390/768/1440 下 scrollWidth 都等于视口宽度。
 - 对比度（隐去文字后截图取背景最暗像素计算）：首屏面板正文 9.2:1、眉题赭色 5.4:1、红色标题字 5.5:1；导航链接 9.1:1；活动卡状态赭色 5.4:1、红色链接 5.5:1；照片说明最差 5.9:1。
 - 截图：`shots-v2/`。
+
+### v2.1（2026-12-16）
+
+v2.1 (2026-12-16): fixed idle-frame scheduling per samwise review (touch idle drop to 15fps, elapsed-time scheduling, instant wake); removed dangling research reference.

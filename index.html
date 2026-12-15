@@ -415,9 +415,22 @@ if(!('IntersectionObserver' in W)||reduced){showAll();}
 else{var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{rootMargin:'0px 0px -8% 0px',threshold:.08});reveals.forEach(function(el){io.observe(el);});}
 /* ---------- main loop: one rAF for background, pointer, parallax, counters ---------- */
 var tasks=[];
-var rafId=0,timer=0,last=0,lastInput=now();
+var rafId=0,timer=0,last=0,lastInput=now(),nextDraw=0,vsync=1000/60;
 var sY=W.scrollY,tY=W.scrollY;
-function wake(){if(rafId||timer||d.hidden)return;rafId=requestAnimationFrame(frame);}
+function wake(){
+  if(reduced||d.hidden)return;
+  if(timer){clearTimeout(timer);timer=0;}
+  nextDraw=0;
+  if(!rafId)rafId=requestAnimationFrame(frame);
+}
+/* Land the next callback on the first vsync at or after `due`. Timeout wakes mid-frame before that vsync; an early arrival waits one more rAF instead of drawing ahead of the interval. */
+function armDue(due,t){
+  var n=Math.max(1,Math.ceil((due-t)/vsync-1e-4));
+  var when=t+n*vsync;
+  var delay=when-vsync*0.5-performance.now();
+  if(delay<=1)rafId=requestAnimationFrame(frame);
+  else timer=setTimeout(function(){timer=0;rafId=requestAnimationFrame(frame);},delay);
+}
 function lerpK(base,dt){return 1-Math.pow(1-base,dt*60);}
 /* counters: start only when in view; only zeroed while still off-screen, so no visible reset */
 var counters=[].slice.call(d.querySelectorAll('[data-count]'));
@@ -479,7 +492,9 @@ function draw(){if(!bgOn||!F)return;field();
   ctx.lineWidth=small?1.1:1.2;ctx.strokeStyle='rgba(150,58,30,.13)';ctx.stroke(p2);}
 /* ---------- frame ---------- */
 var docH=1;
-function frame(t){rafId=0;var dt=last?Math.min(.05,(t-last)/1000):1/60;last=t;var busy=false;
+function frame(t){rafId=0;
+  if(nextDraw&&t+1<nextDraw){if(d.hidden){last=0;nextDraw=0;return;}rafId=requestAnimationFrame(frame);return;}
+  var dt=last?Math.min(.05,(t-last)/1000):1/60;last=t;var busy=false;
   /* smoothed scroll (dt-normalised lerp) */
   tY=W.scrollY;var k=lerpK(.14,dt);sY+=(tY-sY)*k;if(Math.abs(tY-sY)<.4)sY=tY;else busy=true;
   if(!reduced){
@@ -493,11 +508,16 @@ function frame(t){rafId=0;var dt=last?Math.min(.05,(t-last)/1000):1/60;last=t;va
   for(var j=tasks.length-1;j>=0;j--){if(!tasks[j](t))tasks.splice(j,1);}if(tasks.length)busy=true;
   parallax();
   if(bgOn&&!reduced)draw();
-  if(d.hidden){last=0;return;}
+  if(d.hidden){last=0;nextDraw=0;return;}
   var ambient=bgOn&&!reduced;
-  if(busy){if(small||coarse){timer=setTimeout(function(){timer=0;rafId=requestAnimationFrame(frame);},16);}else rafId=requestAnimationFrame(frame);}
-  else if(ambient){var fps=(small||coarse)?24:(t-lastInput>15000?15:30);timer=setTimeout(function(){timer=0;rafId=requestAnimationFrame(frame);},Math.max(0,1000/fps-4));}
-  else{last=0;}
+  if(busy){nextDraw=0;if(small||coarse){timer=setTimeout(function(){timer=0;rafId=requestAnimationFrame(frame);},16);}else rafId=requestAnimationFrame(frame);}
+  else if(ambient){
+    var fps=(t-lastInput>15000)?15:((small||coarse)?24:30);
+    var interval=1000/fps;
+    if(!nextDraw)nextDraw=t+interval;else{nextDraw+=interval;if(nextDraw<t)nextDraw=t+interval;}
+    armDue(nextDraw,t);
+  }
+  else{last=0;nextDraw=0;}
 }
 function staticRender(){if(!bgOn)return;sY=W.scrollY;ptr.s=0;ripples.length=0;draw();}
 /* ---------- events ---------- */
